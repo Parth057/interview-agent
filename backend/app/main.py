@@ -28,6 +28,7 @@ USE_SUPABASE = bool(SUPABASE_URL and SUPABASE_SECRET_KEY)
 app = FastAPI(title="Voice Interviewer API")
 
 production_frontend_origin = "https://interview-agent-ten-umber.vercel.app"
+netlify_frontend_origin = "https://interview-agent-bfx9.netlify.app"
 demo_origin = os.getenv("DEMO_FRONTEND_ORIGIN", "").strip()
 demo_tunnel_origins = os.getenv("DEMO_ALLOW_TUNNEL_ORIGINS", "").lower() == "true"
 allowed_origins = [
@@ -36,6 +37,7 @@ allowed_origins = [
     "http://127.0.0.1:5173",
     "http://127.0.0.1:5174",
     production_frontend_origin,
+    netlify_frontend_origin,
 ]
 if demo_origin and demo_origin.rstrip("/") not in allowed_origins:
     allowed_origins.append(demo_origin.rstrip("/"))
