@@ -1,0 +1,19 @@
+# The deployable web app is the Vite + React frontend in /frontend.
+# The Python backend (FastAPI API + LiveKit worker) is not built here.
+[build]
+  base = "frontend"
+  # Install from the lockfile first so tsc/vite are available even when the
+  # build runs without a separate dependency-install step.
+  command = "npm ci && npm run build"
+  publish = "dist"
+
+[build.environment]
+  # Vite 8 needs Node ^20.19 || >=22.12, and a LiveKit dependency needs >=22.22.
+  NODE_VERSION = "24"
+
+# Client-side routing (react-router): serve index.html for unknown paths,
+# matching the rewrite in frontend/vercel.json.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
