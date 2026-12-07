@@ -4,6 +4,7 @@ import { api } from '../api';
 import {
   LiveKitRoom,
   RoomAudioRenderer,
+  StartAudio,
   useVoiceAssistant,
   BarVisualizer,
   useLocalParticipant,
@@ -628,6 +629,10 @@ export default function InterviewRoom() {
     >
       <InterviewRoomContent sessionData={sessionData} sessionId={sessionId} />
       <RoomAudioRenderer />
+      <StartAudio
+        label="Enable interviewer audio"
+        className="fixed bottom-6 right-6 z-50 rounded-xl bg-indigo-500 px-4 py-3 font-semibold text-white shadow-lg"
+      />
     </LiveKitRoom>
   );
 }
