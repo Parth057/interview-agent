@@ -299,7 +299,7 @@ function InterviewRoomContent({ sessionData, sessionId }) {
     const voice         = isHindi ? (hindiVoice || indianFemale || femaleVoice || indianVoice) : (indianFemale || femaleVoice || indianVoice || voices[0]);
 
     if (voice) utterance.voice = voice;
-    utterance.lang  = voice?.lang || (isHindi ? 'hi-IN' : 'en-IN');
+    utterance.lang  = voice?.lang || (isHindi ? 'hi' : (navigator.language || 'en'));
     utterance.rate  = 0.96;
     utterance.pitch = 1;
     utterance.onend = utterance.onerror = () => {
@@ -375,7 +375,7 @@ function InterviewRoomContent({ sessionData, sessionId }) {
           if (data.question_number) setCurrentQ(data.question_number);
           if (data.question_count)  setTotalQ(data.question_count);
           // Deepgram/LiveKit voice is the default. Browser speech is kept only
-          // for the backend's explicit provider-failure fallback.
+          // for the backend's explicit speech-service fallback.
           if (data.speak_in_browser !== false) {
             speakQuestionInBrowser(data.question, data.language);
           }
