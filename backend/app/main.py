@@ -325,7 +325,23 @@ async def schedule_interview(request: ScheduledInterviewRequest, x_admin_key: st
         raise HTTPException(status_code=422, detail="scheduled_at must include a timezone")
     interview_id, token = str(uuid.uuid4()), secrets.token_urlsafe(24)
     if USE_SUPABASE:
-        sb_request("POST", "scheduled_interviews", payload={"id": interview_id, "invite_token": token, "candidate_name": request.candidate_name.strip(), "candidate_email": request.candidate_email.strip().lower(), "password_hash": None, "scheduled_at": iso(request.scheduled_at), "setup_json": request.setup.model_dump(), "created_at": iso()})
+        try:
+            sb_request("POST", "scheduled_interviews", payload={"id": interview_id, "invite_token": token, "candidate_name": request.candidate_name.strip(), "candidate_email": request.candidate_email.strip().lower(), "password_hash": None, "scheduled_at": iso(request.scheduled_at), "setup_json": request.setup.model_dump(), "created_at": iso()})
+        except httpx.HTTPStatusError as exc:
+            logging.getLogger("api").exception(
+                "Supabase rejected scheduled interview creation (HTTP %s)",
+                exc.response.status_code,
+            )
+            raise HTTPException(
+                status_code=502,
+                detail=f"Supabase rejected the invitation (HTTP {exc.response.status_code}). Check the scheduled_interviews table schema.",
+            ) from exc
+        except httpx.RequestError as exc:
+            logging.getLogger("api").exception("Could not reach Supabase to save invitation")
+            raise HTTPException(
+                status_code=503,
+                detail="Could not reach Supabase to save the invitation. Check the API service logs.",
+            ) from exc
         return {"id": interview_id, "invite_token": token, "scheduled_at": iso(request.scheduled_at), "status": "scheduled"}
     with db_connection() as db:
         db.execute(
