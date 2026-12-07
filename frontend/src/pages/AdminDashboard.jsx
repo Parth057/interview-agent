@@ -88,11 +88,17 @@ export default function AdminDashboard() {
 
   const submit = async (event) => {
     event.preventDefault();
+    const scheduledAt = new Date(form.scheduledAt);
+    if (!form.scheduledAt || Number.isNaN(scheduledAt.getTime())) {
+      setError('Choose a valid interview date and time.');
+      return;
+    }
+
     try {
       const response = await api.post('/api/admin/interviews', {
         candidate_name: form.candidateName,
         candidate_email: form.candidateEmail,
-        scheduled_at: new Date(form.scheduledAt).toISOString(),
+        scheduled_at: scheduledAt.toISOString(),
         setup: {
           domain: form.domain,
           role: form.role,
@@ -105,7 +111,15 @@ export default function AdminDashboard() {
       setForm(initialForm);
       await load();
     } catch (requestError) {
-      setError(requestError.response?.data?.detail || 'Could not schedule the interview.');
+      const detail = requestError.response?.data?.detail;
+      const message = typeof detail === 'string'
+        ? detail
+        : requestError.response
+          ? `Scheduling failed (HTTP ${requestError.response.status}).`
+          : requestError.message === 'Network Error'
+            ? 'Could not reach the interview service. Check its deployment and API URL, then try again.'
+            : `Could not schedule the interview: ${requestError.message}`;
+      setError(message);
     }
   };
 
