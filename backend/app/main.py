@@ -167,8 +167,34 @@ def sb_request(method: str, table: str, *, params: dict | None = None, payload: 
         "Content-Type": "application/json",
         "Prefer": "return=representation",
     }
-    response = httpx.request(method, f"{SUPABASE_URL}/rest/v1/{table}", params=params, json=payload, headers=headers, timeout=15.0)
-    response.raise_for_status()
+    try:
+        response = httpx.request(method, f"{SUPABASE_URL}/rest/v1/{table}", params=params, json=payload, headers=headers, timeout=15.0)
+        response.raise_for_status()
+    except httpx.HTTPStatusError as exc:
+        try:
+            error_body = exc.response.json()
+        except ValueError:
+            error_body = {}
+        code = error_body.get("code") if isinstance(error_body, dict) else None
+        message = error_body.get("message") if isinstance(error_body, dict) else None
+        code = code or str(exc.response.status_code)
+        message = message or "Supabase rejected the database request"
+        logging.getLogger("api").error(
+            "Supabase REST %s %s rejected (%s): %s", method, table, code, message
+        )
+        raise HTTPException(
+            status_code=502,
+            detail=f"Supabase request failed ({code}): {message}",
+        ) from exc
+    except httpx.RequestError as exc:
+        logging.getLogger("api").error(
+            "Supabase REST %s %s connection failed (%s)",
+            method, table, type(exc).__name__,
+        )
+        raise HTTPException(
+            status_code=503,
+            detail="Supabase database is unavailable. Check the API service connection.",
+        ) from exc
     return response.json() if response.content else []
 
 
@@ -325,23 +351,7 @@ async def schedule_interview(request: ScheduledInterviewRequest, x_admin_key: st
         raise HTTPException(status_code=422, detail="scheduled_at must include a timezone")
     interview_id, token = str(uuid.uuid4()), secrets.token_urlsafe(24)
     if USE_SUPABASE:
-        try:
-            sb_request("POST", "scheduled_interviews", payload={"id": interview_id, "invite_token": token, "candidate_name": request.candidate_name.strip(), "candidate_email": request.candidate_email.strip().lower(), "password_hash": None, "scheduled_at": iso(request.scheduled_at), "setup_json": request.setup.model_dump(), "created_at": iso()})
-        except httpx.HTTPStatusError as exc:
-            logging.getLogger("api").exception(
-                "Supabase rejected scheduled interview creation (HTTP %s)",
-                exc.response.status_code,
-            )
-            raise HTTPException(
-                status_code=502,
-                detail=f"Supabase rejected the invitation (HTTP {exc.response.status_code}). Check the scheduled_interviews table schema.",
-            ) from exc
-        except httpx.RequestError as exc:
-            logging.getLogger("api").exception("Could not reach Supabase to save invitation")
-            raise HTTPException(
-                status_code=503,
-                detail="Could not reach Supabase to save the invitation. Check the API service logs.",
-            ) from exc
+        sb_request("POST", "scheduled_interviews", payload={"id": interview_id, "invite_token": token, "candidate_name": request.candidate_name.strip(), "candidate_email": request.candidate_email.strip().lower(), "scheduled_at": iso(request.scheduled_at), "setup_json": request.setup.model_dump(), "created_at": iso()})
         return {"id": interview_id, "invite_token": token, "scheduled_at": iso(request.scheduled_at), "status": "scheduled"}
     with db_connection() as db:
         db.execute(
@@ -371,7 +381,7 @@ async def list_interview_sessions():
     if USE_SUPABASE:
         rows = sb_request(
             "GET", "interview_sessions",
-            params={"select": "id,candidate_name,setup_json,status,report_json,report_share_token,created_at,completed_at", "interview_id": "is.null", "order": "created_at.desc"},
+            params={"select": "*", "interview_id": "is.null", "order": "created_at.desc"},
         )
         return [{
             "id": row["id"], "candidate_name": row.get("candidate_name") or "Candidate",

@@ -30,6 +30,9 @@ create table if not exists public.interview_sessions (
   completed_at timestamptz
 );
 
+alter table public.scheduled_interviews
+  add column if not exists report_share_token text;
+
 alter table public.interview_sessions
   add column if not exists report_share_token text;
 
